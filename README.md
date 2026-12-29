@@ -32,13 +32,45 @@ All 9 requirements from the design report pass ([`results/goals.md`](results/goa
 
 ## Quick start
 
+Needs Python 3.11 (3.10+ should work).
+
+**Interactive demo** (opens in the browser, runs in a few seconds):
+
 ```bash
-python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m pytest -q                         # all unit, integration and failure tests
-.venv/bin/python experiments/demo.py                  # one 120 s run of every scenario
-.venv/bin/python experiments/run_experiments.py       # full experiment set (10 seeds, ~25 min on 8 cores)
-.venv/bin/python experiments/analyze.py               # tables in results/tables.md, plots in results/figures/
-.venv/bin/python experiments/check_goals.py           # grades each report requirement → results/goals.md
+scripts/demo.sh
+```
+
+It has two tabs:
+
+- **Watch it live:** a small ward (16 beds, 20 validators) in slow motion. Each sensor reading is a dot that leaves
+  its bed, gets an urgency score at the gateway, waits in a lane for 2/3 of the validators to vote, and is sealed into
+  a block. REDC and PulseChain run side by side on exactly the same patients, with a live count of emergency readings
+  saved within 150 ms. An option crashes a third of the validators halfway to show them being replaced.
+- **Full comparison:** a larger run (default 300 patients, 100 validators) with charts: a patient's vitals and
+  urgency score, how readings are routed, emergency latency against the 150 ms deadline, throughput (optionally
+  through a crash), and a tamper-proof audit check.
+
+The demo only reads the simulator's output; it does not change any simulation logic.
+
+**Reproduce the results** in `RESULTS.md`:
+
+```bash
+scripts/reproduce.sh            # full protocol: 10 seeds, 30-min runs (~25 min on 8 cores)
+scripts/reproduce.sh --quick    # 3 seeds, short runs, writes to results-quick/ instead
+```
+
+This creates `.venv`, runs the tests, all experiments, the analysis and the requirement check, and writes
+`results/goals.md`, `results/tables.md` and `results/figures/`.
+
+**Individual steps:**
+
+```bash
+scripts/setup.sh                                      # create .venv and install requirements
+.venv/bin/python -m pytest -q                         # unit, integration and failure tests
+.venv/bin/python experiments/demo.py                  # text-only run of every scenario
+.venv/bin/python experiments/run_experiments.py       # experiments only (see --help)
+.venv/bin/python experiments/analyze.py               # tables and figures
+.venv/bin/python experiments/check_goals.py           # grade each report requirement
 ```
 
 Every run is reproducible from its `Config` (see `esim/config.py`, `configs/default.json`) and seed.
@@ -111,6 +143,8 @@ The Phase I report left these open, so they were fixed here and are stated openl
 ## Layout
 
 ```
+demo/          Streamlit demo app
+scripts/       setup, reproduce and demo scripts
 esim/          simulator package (config, vitals, urgency, gateway, queues, crypto, chain, network, shard, sim, metrics)
 tests/         pytest suite: one file per build phase
 experiments/   run_experiments.py, analyze.py, demo.py
