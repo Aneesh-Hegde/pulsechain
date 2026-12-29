@@ -34,23 +34,18 @@ All 9 requirements from the design report pass ([`results/goals.md`](results/goa
 
 Needs Python 3.11 (3.10+ should work).
 
-**Interactive demo** (opens in the browser, runs in a few seconds):
+**Demo.** Open [`demo/pulsechain.html`](demo/pulsechain.html) in any browser; no install needed. To rebuild it
+from the simulator, run:
 
 ```bash
 scripts/demo.sh
 ```
 
-It has two tabs:
-
-- **Watch it live:** a small ward (16 beds, 20 validators) in slow motion. Each sensor reading is a dot that leaves
-  its bed, gets an urgency score at the gateway, waits in a lane for 2/3 of the validators to vote, and is sealed into
-  a block. REDC and PulseChain run side by side on exactly the same patients, with a live count of emergency readings
-  saved within 150 ms. An option crashes a third of the validators halfway to show them being replaced.
-- **Full comparison:** a larger run (default 300 patients, 100 validators) with charts: a patient's vitals and
-  urgency score, how readings are routed, emergency latency against the 150 ms deadline, throughput (optionally
-  through a crash), and a tamper-proof audit check.
-
-The demo only reads the simulator's output; it does not change any simulation logic.
+The page is your architecture diagram brought to life: bedside sensors, the gateway scoring each reading, the router,
+the shards with their validators and chains, and the audit chain. A 16-bed ward with 20 validators plays in slow
+motion; switch between REDC and PulseChain to compare them on the same patients, or switch on a crash of a third of
+the validators. A side panel narrates what is happening, and the bottom of the page shows the full experiment's
+results. The page only replays simulator output; it changes no simulation logic.
 
 **Reproduce the results** in `RESULTS.md`:
 
@@ -143,7 +138,7 @@ The Phase I report left these open, so they were fixed here and are stated openl
 ## Layout
 
 ```
-demo/          Streamlit demo app
+demo/          demo page (pulsechain.html) and the script that builds it from the simulator
 scripts/       setup, reproduce and demo scripts
 esim/          simulator package (config, vitals, urgency, gateway, queues, crypto, chain, network, shard, sim, metrics)
 tests/         pytest suite: one file per build phase
