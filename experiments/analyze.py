@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RES = os.path.join(ROOT, "results")
+RES = os.path.join(ROOT, os.environ.get("PULSECHAIN_RESULTS", "results"))
 FIG = os.path.join(RES, "figures")
 COLORS = {"B0": "#888888", "B1": "#E08E2B", "B2": "#7A4FA0", "P": "#2E7D4F"}
 LABELS = {"B0": "B0 REDC (single chain)", "B1": "B1 sharding only", "B2": "B2 urgency only", "P": "P proposed"}

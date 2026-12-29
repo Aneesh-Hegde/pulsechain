@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RES = os.path.join(ROOT, "results")
+RES = os.path.join(ROOT, os.environ.get("PULSECHAIN_RESULTS", "results"))
 sys.path.insert(0, ROOT)
 from esim.config import Config
 
@@ -83,7 +83,7 @@ def main():
             r = g.recovery_s.replace(np.inf, np.nan)
             never = int(r.isna().sum())
             ok &= never == 0
-            out.append(f"{ff:.0%} crashed: recovers in {np.nanmean(r):.1f} s avg ({never}/10 never)")
+            out.append(f"{ff:.0%} crashed: recovers in {np.nanmean(r):.1f} s avg ({never}/{len(r)} never)")
         rows.append(("Resilience: failed nodes detected and replaced", verdict(ok), "; ".join(out)))
     t = subprocess.run([sys.executable, "-m", "pytest", "-q", "tests/test_chain.py", "tests/test_consensus.py",
                         "tests/test_gateway_urgency.py", "tests/test_config.py"], cwd=ROOT, capture_output=True, text=True)

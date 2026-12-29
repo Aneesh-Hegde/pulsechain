@@ -7,3 +7,4 @@ results/raw/
 *.egg-info/
 .idea/
 .vscode/
+results-quick/

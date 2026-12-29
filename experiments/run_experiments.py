@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from esim.config import Config, SCENARIOS
 from esim.metrics import run, timeline
 
-OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results")
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), os.environ.get("PULSECHAIN_RESULTS", "results"))
 VALIDATORS = (10, 25, 50, 100, 150, 200)
 
 

@@ -7,5 +7,5 @@
 | Fairness: standard data not excessively delayed | **PASS** | P longest standard queue wait 321–370 ms; standard p95 is 1.08–1.15× sharding-only (B1) |
 | Detection efficacy at default θ = 0.4 | **PASS** | precision 0.73, recall 0.92, share routed urgent 4.8% |
 | Resilience: failed nodes detected and replaced | **PASS** | 10% crashed: recovers in 2.6 s avg (0/10 never); 20% crashed: recovers in 3.1 s avg (0/10 never); 34% crashed: recovers in 3.0 s avg (0/10 never) |
-| Security + repeatability (fraud/replay/tamper rejected, <1/3 faulty tolerated, same seed = same result) | **PASS** | 37 passed in 2.10s |
+| Security + repeatability (fraud/replay/tamper rejected, <1/3 faulty tolerated, same seed = same result) | **PASS** | 37 passed in 2.12s |
 | Transparency: decisions follow defined rules | **PASS** | Wu, REI, election and 2/3 commit are fixed formulas (no trained model) |
