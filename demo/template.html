@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PulseChain: watch an emergency reading reach the blockchain</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #FDF9F8;
+    --grid: #F2D5D1;
+    --grid-fine: #F8E7E4;
+    --ink: #1B2733;
+    --ink-soft: #5A6672;
+    --alarm: #C8102E;
+    --alarm-wash: #FBE3E4;
+    --routine: #1C6E8C;
+    --routine-wash: #E3EEF2;
+    --amber: #D9931C;
+    --ok: #237A4B;
+    --line: #D9C7C4;
+    --body: "Barlow", "Segoe UI", system-ui, sans-serif;
+    --cond: "Barlow Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 400 16px/1.5 var(--body);
+  }
+  .page { max-width: 1400px; margin: 0 auto; padding: 28px 32px 56px; }
+
+  header.top { display: grid; grid-template-columns: auto 1fr; gap: 6px 28px; align-items: end; margin-bottom: 22px; }
+  .mark { display: flex; align-items: center; gap: 12px; }
+  .mark h1 { font: 700 44px/1 var(--cond); letter-spacing: -0.01em; margin: 0; }
+  .mark svg { width: 150px; height: 40px; overflow: visible; }
+  .mark .trace { fill: none; stroke: var(--alarm); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round;
+                 stroke-dasharray: 420; stroke-dashoffset: 420; animation: draw 1.6s ease-out 0.2s forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .pitch { margin: 0; max-width: 68ch; color: var(--ink-soft); font-size: 17px; }
+  .pitch b { color: var(--ink); font-weight: 600; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; margin: 0 0 14px; }
+  .seg { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 999px; overflow: hidden; }
+  .seg button { font: 600 15px/1 var(--body); border: 0; background: transparent; color: var(--ink);
+                padding: 9px 16px; cursor: pointer; }
+  .seg button + button { border-left: 1.5px solid var(--ink); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .seg.mode button[data-v="pulse"][aria-pressed="true"] { background: var(--alarm); }
+  .seg.mode { border-color: var(--ink); }
+  .ctl-label { font: 500 14px/1 var(--body); color: var(--ink-soft); margin-right: 8px; }
+  .btn { font: 600 15px/1 var(--body); border: 1.5px solid var(--ink); background: var(--paper); color: var(--ink);
+         border-radius: 999px; padding: 9px 16px; cursor: pointer; }
+  select.btn { padding-right: 28px; }
+  button:focus-visible, select:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+  .clock { font: 600 20px/1 var(--cond); margin-left: auto; font-variant-numeric: tabular-nums; }
+
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; align-items: stretch; }
+  .sheet {
+    position: relative; border: 1.5px solid var(--line); border-radius: 4px;
+    background-color: #FFFCFB;
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+      linear-gradient(var(--grid-fine) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-fine) 1px, transparent 1px);
+    background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px;
+  }
+  .sheet svg { display: block; width: 100%; height: auto; }
+
+  aside.story { border: 1.5px solid var(--line); border-radius: 4px; background: #FFFCFB; padding: 18px 18px 14px;
+                display: flex; flex-direction: column; min-height: 0; }
+  .score { display: grid; gap: 4px; padding-bottom: 14px; border-bottom: 1.5px solid var(--line); }
+  .score .big { font: 700 54px/0.95 var(--cond); font-variant-numeric: tabular-nums; }
+  .score .what { font: 500 15px/1.3 var(--body); }
+  .score .sub { font: 400 14px/1.3 var(--body); color: var(--ink-soft); }
+  .bar { height: 8px; background: var(--grid-fine); border-radius: 4px; margin-top: 10px; overflow: hidden; grid-column: 1 / -1; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--ok); transition: width .25s; }
+  .story h2 { font: 600 20px/1.2 var(--cond); margin: 14px 0 8px; }
+  ol.feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+  ol.feed li { font-size: 15px; line-height: 1.4; padding-left: 14px; position: relative; }
+  ol.feed li::before { content: ""; position: absolute; left: 0; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-soft); }
+  ol.feed li.flag::before, ol.feed li.late::before, ol.feed li.crash::before { background: var(--alarm); }
+  ol.feed li.ok::before, ol.feed li.heal::before { background: var(--ok); }
+  ol.feed li.seal::before { background: var(--amber); }
+  ol.feed li.warn::before { background: transparent; border: 1.5px solid var(--alarm); }
+  ol.feed li .at { color: var(--ink-soft); font-variant-numeric: tabular-nums; margin-right: 6px; }
+  ol.feed li:nth-child(n+2) { opacity: .78; } ol.feed li:nth-child(n+4) { opacity: .5; }
+  .empty { color: var(--ink-soft); font-size: 15px; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 12px 2px 0; font-size: 14px; color: var(--ink-soft); }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+
+  section.proof { margin-top: 44px; display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 28px 48px; }
+  section.proof h2 { font: 700 30px/1.1 var(--cond); margin: 0 0 10px; }
+  section.proof p { margin: 0; color: var(--ink-soft); max-width: 46ch; }
+  .compare { display: flex; flex-direction: column; gap: 22px; }
+  .row h3 { font: 600 17px/1.3 var(--body); margin: 0 0 8px; }
+  .pair { display: grid; grid-template-columns: 120px 1fr 90px; gap: 6px 12px; align-items: center; font-size: 15px; }
+  .pair .track { height: 14px; background: var(--grid-fine); border-radius: 2px; }
+  .pair .fill { height: 100%; border-radius: 2px; }
+  .pair .val { font: 600 20px/1 var(--cond); font-variant-numeric: tabular-nums; }
+  .row .note { font-size: 14px; color: var(--ink-soft); margin-top: 6px; }
+  footer { margin-top: 44px; font-size: 14px; color: var(--ink-soft); max-width: 90ch; }
+
+  svg text { font-family: var(--body); }
+  .st-num { font: 700 15px var(--cond); fill: var(--paper); }
+  .st-title { font: 600 17px var(--cond); fill: var(--ink); }
+  .st-sub { font: 400 12.5px var(--body); fill: var(--ink-soft); }
+  .lab { font: 600 14px var(--cond); }
+  .small { font: 400 12px var(--body); fill: var(--ink-soft); }
+
+  @media (max-width: 1100px) {
+    .stage { grid-template-columns: 1fr; }
+    aside.story { max-height: none; }
+    section.proof { grid-template-columns: 1fr; }
+    header.top { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    .page { padding: 18px 14px 40px; }
+    .mark h1 { font-size: 36px; }
+    .clock { margin-left: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mark .trace { animation: none; stroke-dashoffset: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <div class="mark">
+      <h1>PulseChain</h1>
+      <svg viewBox="0 0 150 40" aria-hidden="true"><path class="trace" d="M0 26 H38 L44 26 L50 6 L57 36 L63 18 L68 26 H92 L97 22 L102 26 H150"/></svg>
+    </div>
+    <p class="pitch">Hospital sensors record patients' vital signs on a blockchain so nobody can alter them. Most readings
+      are routine, but a few mean <b>a patient is in danger</b> and must be stored within <b>150&nbsp;ms</b>.
+      Below, the same small ward runs on today's design, REDC, and on PulseChain, in slow motion.</p>
+  </header>
+
+  <div class="controls" role="toolbar" aria-label="Simulation controls">
+    <div><span class="ctl-label" id="lbl-mode">Design</span>
+      <div class="seg mode" role="group" aria-labelledby="lbl-mode">
+        <button data-v="redc" aria-pressed="false">REDC, today</button>
+        <button data-v="pulse" aria-pressed="true">PulseChain</button>
+      </div></div>
+    <div><span class="ctl-label" id="lbl-scn">Situation</span>
+      <div class="seg scn" role="group" aria-labelledby="lbl-scn">
+        <button data-v="normal" aria-pressed="true">Normal ward</button>
+        <button data-v="crash" aria-pressed="false">A third of validators crash</button>
+      </div></div>
+    <button class="btn" id="play">Pause</button>
+    <button class="btn" id="restart">Start over</button>
+    <label><span class="ctl-label">Speed</span>
+      <select class="btn" id="speed">
+        <option value="0.05">20 times slower</option>
+        <option value="0.1" selected>10 times slower</option>
+        <option value="0.25">4 times slower</option>
+        <option value="1">Real time</option>
+      </select></label>
+    <div class="clock" id="clock" aria-live="off"></div>
+  </div>
+
+  <div class="stage">
+    <div class="sheet"><svg id="dia" viewBox="0 0 1180 600" role="img" aria-label="Animated architecture diagram: bedside sensors, gateway, router, shards with validators and their chains, audit chain"></svg></div>
+    <aside class="story" aria-live="polite">
+      <div class="score">
+        <div class="big" id="score">0 of 0</div>
+        <div class="what">urgent readings stored within 150&nbsp;ms</div>
+        <div class="sub" id="score-sub">waiting for the first emergency</div>
+        <div class="bar"><i id="score-bar"></i></div>
+      </div>
+      <h2>What's happening</h2>
+      <ol class="feed" id="feed"></ol>
+    </aside>
+  </div>
+  <div class="legend">
+    <span><i class="dot" style="background:#9AA5AF"></i>reading on its way to the gateway</span>
+    <span><i class="dot" style="background:var(--alarm)"></i>scored urgent</span>
+    <span><i class="dot" style="background:var(--routine)"></i>scored routine</span>
+    <span><i class="dot" style="background:var(--amber)"></i>block just sealed, and the validator that proposed it</span>
+  </div>
+
+  <section class="proof" id="proof"></section>
+  <footer>Everything on this page comes from the PulseChain simulator, the same code that produced the project results.
+    The live view is a 16-bed ward with 20 validators over 40 simulated seconds. The comparison above uses 500 patients
+    and 100 validators, averaged over ten 30-minute runs.</footer>
+</div>
+
+<script>
+const DATA = __DATA__;
+const NS = "http://www.w3.org/2000/svg";
+const C = { alarm: "#C8102E", routine: "#1C6E8C", amber: "#D9931C", ink: "#1B2733", soft: "#5A6672", raw: "#9AA5AF",
+            ok: "#237A4B", line: "#D9C7C4", wash: "#FBE3E4", rwash: "#E3EEF2", paper: "#FFFCFB" };
+const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let mode = "pulse", scn = "normal", t = DATA.start, playing = !reduce, lastTs = null;
+const TRAVEL = 0.06;
+
+const svg = document.getElementById("dia");
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  (parent || svg).appendChild(e); return e;
+}
+function txt(s, attrs, parent) { const e = el("text", attrs, parent); e.textContent = s; return e; }
+
+const GEO = { bedX: 26, bedY: 92, bedW: 54, bedH: 40, gap: 8, gw: { x: 296, y: 236, w: 118, h: 150 },
+              router: { x: 470, y: 311 }, laneX: 520, laneW: 520, chainX: 868, audit: { x: 1062, y: 92, w: 100 } };
+let S, view = {};
+
+function bedRect(p) {
+  const c = p % 4, r = Math.floor(p / 4);
+  return { x: GEO.bedX + c * (GEO.bedW + GEO.gap), y: GEO.bedY + r * (GEO.bedH + GEO.gap), w: GEO.bedW, h: GEO.bedH };
+}
+function laneRect(i, n) {
+  const top = 92, bottom = 580, h = (bottom - top) / n;
+  return { x: GEO.laneX, y: top + i * h, w: GEO.laneW, h: h - 12 };
+}
+
+function build() {
+  svg.innerHTML = "";
+  S = DATA.sets[`${mode}_${scn}`];
+  const n = S.lanes.length;
+  view = { beds: [], lanes: [], dots: el("g", {}), seen: {}, flash: {} };
+
+  const stages = [[26, "1", "Bedside sensors", "5 sensors per vital sign"], [296, "2", "Gateway", "checks and scores"],
+                  [520, "4", S.single ? "One chain" : "Shards", S.single ? "every validator votes on every block" : "each with its own validators and chain"],
+                  [1062, "5", "Audit chain", "seals every 10 s"]];
+  const g0 = el("g", {});
+  for (const [x, nmb, title, sub] of stages) {
+    el("circle", { cx: x + 11, cy: 34, r: 11, fill: C.ink }, g0);
+    txt(nmb, { x: x + 11, y: 39, "text-anchor": "middle", class: "st-num" }, g0);
+    txt(title, { x: x + 28, y: 40, class: "st-title" }, g0);
+    if (sub) txt(sub, { x: x, y: 64, class: "st-sub" }, g0);
+  }
+
+  const wires = el("g", { fill: "none" });
+  const gw = GEO.gw, rt = GEO.router;
+  for (let p = 0; p < DATA.patients; p++) {
+    const b = bedRect(p), y0 = b.y + b.h / 2;
+    el("path", { d: `M${b.x + b.w} ${y0} C ${gw.x - 30} ${y0}, ${gw.x - 40} ${gw.y + gw.h / 2}, ${gw.x} ${gw.y + gw.h / 2}`,
+                 stroke: C.line, "stroke-width": 1 }, wires);
+  }
+  el("path", { d: `M${gw.x + gw.w} ${gw.y + gw.h / 2} L${rt.x - 16} ${rt.y}`, stroke: C.ink, "stroke-width": 1.5 }, wires);
+
+  for (let p = 0; p < DATA.patients; p++) {
+    const b = bedRect(p), g = el("g", {});
+    const r = el("rect", { x: b.x, y: b.y, width: b.w, height: b.h, rx: 5, fill: "#EEF4F0", stroke: "#B9CCC0", "stroke-width": 1 }, g);
+    txt(`Bed ${p + 1}`, { x: b.x + 6, y: b.y + 15, class: "small", style: "font-size:11.5px;fill:#3D5B48" }, g);
+    const heart = el("path", { d: "M0 3 C0 -1 5 -1 5 3 C5 -1 10 -1 10 3 C10 7 5 10 5 11 C5 10 0 7 0 3 Z",
+                               transform: `translate(${b.x + b.w - 17}, ${b.y + b.h - 15})`, fill: "#6E9C7E" }, g);
+    view.beds.push({ r, heart, b, label: g.querySelector("text") });
+  }
+
+  el("rect", { x: gw.x, y: gw.y, width: gw.w, height: gw.h, rx: 8, fill: C.paper, stroke: C.ink, "stroke-width": 1.5 });
+  txt("Urgency score", { x: gw.x + gw.w / 2, y: gw.y + 22, "text-anchor": "middle", class: "lab", fill: C.ink });
+  const cx = gw.x + gw.w / 2, cy = gw.y + 92, R = 40;
+  const arc = (a0, a1, col, w) => {
+    const p = a => [cx + R * Math.cos(Math.PI * (1 - a)), cy - R * Math.sin(Math.PI * (1 - a))];
+    const [x0, y0] = p(a0), [x1, y1] = p(a1);
+    el("path", { d: `M${x0} ${y0} A${R} ${R} 0 0 1 ${x1} ${y1}`, stroke: col, "stroke-width": w, fill: "none" });
+  };
+  arc(0, 0.4, C.routine, 8); arc(0.4, 1, C.alarm, 8);
+  const thx = cx + (R + 9) * Math.cos(Math.PI * 0.6), thy = cy - (R + 9) * Math.sin(Math.PI * 0.6);
+  txt("0.4", { x: thx - 4, y: thy - 2, "text-anchor": "middle", class: "small", style: "font-size:11px" });
+  view.needle = el("line", { x1: cx, y1: cy, x2: cx - R + 6, y2: cy, stroke: C.ink, "stroke-width": 2.5, "stroke-linecap": "round" });
+  el("circle", { cx, cy, r: 4, fill: C.ink });
+  view.wuText = txt("", { x: cx, y: cy + 30, "text-anchor": "middle", style: "font:700 22px var(--cond)" });
+  view.wuWho = txt("", { x: cx, y: cy + 47, "text-anchor": "middle", class: "small" });
+
+  el("path", { d: `M${rt.x} ${rt.y - 16} L${rt.x + 16} ${rt.y} L${rt.x} ${rt.y + 16} L${rt.x - 16} ${rt.y} Z`, fill: C.ink });
+  el("circle", { cx: rt.x, cy: rt.y - 40, r: 11, fill: C.ink });
+  txt("3", { x: rt.x, y: rt.y - 35, "text-anchor": "middle", class: "st-num" });
+  txt("Router", { x: rt.x, y: rt.y + 36, "text-anchor": "middle", class: "st-title" });
+  txt(S.single ? "one line" : "by score", { x: rt.x, y: rt.y + 52, "text-anchor": "middle", class: "st-sub" });
+
+  S.lanes.forEach((L, i) => {
+    const r = laneRect(i, n), em = L.kind === "emergency";
+    const col = em ? C.alarm : C.routine;
+    el("path", { d: `M${rt.x + 16} ${rt.y} C ${rt.x + 40} ${rt.y}, ${r.x - 30} ${r.y + r.h / 2}, ${r.x} ${r.y + r.h / 2}`,
+                 stroke: col, "stroke-width": em ? 2.5 : 1.5, fill: "none", opacity: 0.85 });
+    el("rect", { x: r.x, y: r.y, width: r.w, height: r.h, rx: 6, fill: em ? C.wash : C.rwash, stroke: col, "stroke-width": em ? 1.8 : 1.2 });
+    const name = S.single ? "Single chain" : (em ? `Emergency lane ${L.name}` : `Routine lane ${L.name}`);
+    txt(name, { x: r.x + 12, y: r.y + 20, class: "lab", fill: col });
+    txt(`${L.slots.length} validators, average delay ${L.avgL} ms`, { x: r.x + 12, y: r.y + 36, class: "small" });
+    const vg = el("g", {}), vals = [];
+    const per = Math.min(L.slots.length, 20), step = Math.min(15, 300 / per);
+    L.slots.forEach((s, k) => {
+      if (k >= 20) return;
+      const vx = r.x + 18 + k * step, vy = r.y + 52;
+      const c = el("circle", { cx: vx, cy: vy, r: 5.5, fill: "#D5DDE2", stroke: "#7D8D99", "stroke-width": 1 }, vg);
+      const x1 = el("path", { d: `M${vx - 3.5} ${vy - 3.5} L${vx + 3.5} ${vy + 3.5} M${vx + 3.5} ${vy - 3.5} L${vx - 3.5} ${vy + 3.5}`,
+                              stroke: C.alarm, "stroke-width": 1.6, opacity: 0 }, vg);
+      const ring = el("circle", { cx: vx, cy: vy, r: 9, fill: "none", stroke: C.ok, "stroke-width": 2, opacity: 0 }, vg);
+      vals.push({ c, x1, ring, s });
+    });
+    if (L.slots.length > 20) txt(`+${L.slots.length - 20}`, { x: r.x + 22 + 20 * step, y: r.y + 56, class: "small" });
+    txt("waiting for 2/3 of validators to agree", { x: GEO.chainX - 14, y: r.y + 20, "text-anchor": "end", class: "small" });
+    el("line", { x1: GEO.chainX - 4, y1: r.y + 8, x2: GEO.chainX - 4, y2: r.y + r.h - 8, stroke: col, "stroke-width": 1, "stroke-dasharray": "3 3", opacity: .6 });
+    const cg = el("g", {});
+    const cnt = txt("", { x: GEO.chainX + 6, y: r.y + 20, class: "small" });
+    const lat = txt("", { x: GEO.chainX + 6, y: r.y + 64, style: "font:700 15px var(--cond)" });
+    el("path", { d: `M${r.x + r.w} ${r.y + r.h / 2} L${GEO.audit.x - 8} ${r.y + r.h / 2}`, stroke: C.amber, "stroke-width": 1,
+                 "stroke-dasharray": "2 4", fill: "none", opacity: .7 });
+    view.lanes.push({ L, r, vals, cg, cnt, lat, col, em, q: 0 });
+  });
+
+  view.auditG = el("g", {});
+  const a = GEO.audit;
+  el("rect", { x: a.x - 6, y: a.y - 6, width: a.w + 12, height: 494, rx: 6, fill: "none", stroke: C.amber, "stroke-width": 1.2, "stroke-dasharray": "4 3" });
+  view.crashBanner = txt("", { x: GEO.laneX + GEO.laneW / 2, y: 82, "text-anchor": "middle", style: `font:600 15px var(--cond);fill:${C.alarm}` });
+  svg.appendChild(view.dots);
+  draw(true);
+}
+
+function lerp(a, b, f) { return a + (b - a) * f; }
+
+function draw() {
+  const n = S.lanes.length;
+  const txs = S.txs;
+
+  const latest = {};
+  for (const x of txs) { if (x.g > t) break; latest[x.p] = x; }
+  view.beds.forEach((B, p) => {
+    const x = latest[p], em = x && x.e;
+    B.r.setAttribute("fill", em ? C.wash : "#EEF4F0");
+    B.r.setAttribute("stroke", em ? C.alarm : "#B9CCC0");
+    B.r.setAttribute("stroke-width", em ? 2 : 1);
+    B.heart.setAttribute("fill", em ? C.alarm : "#6E9C7E");
+    const s = em && !reduce ? 1 + 0.22 * Math.abs(Math.sin(t * 8)) : 1;
+    B.heart.setAttribute("transform", `translate(${B.b.x + B.b.w - 17 - 5 * (s - 1)}, ${B.b.y + B.b.h - 15 - 5 * (s - 1)}) scale(${s})`);
+    B.label.style.fill = em ? C.alarm : "#3D5B48";
+  });
+
+  let scored = null;
+  for (const x of txs) { if (x.g + TRAVEL * 0.45 > t) break; scored = x; }
+  const gw = GEO.gw, cx = gw.x + gw.w / 2, cy = gw.y + 92, R = 34;
+  if (scored) {
+    const w = Math.max(0, Math.min(1, scored.w)), ang = Math.PI * (1 - w);
+    view.needle.setAttribute("x2", cx + R * Math.cos(ang)); view.needle.setAttribute("y2", cy - R * Math.sin(ang));
+    view.wuText.textContent = w.toFixed(2);
+    view.wuText.style.fill = scored.u ? C.alarm : C.routine;
+    view.wuWho.textContent = `Bed ${scored.p + 1}, ${scored.u ? "urgent" : "routine"}`;
+  }
+
+  view.lanes.forEach(V => {
+    const blocks = V.L.blocks.filter(b => b.t <= t);
+    const lastB = blocks[blocks.length - 1];
+    const fresh = lastB && (t - lastB.t) < 0.012 / 0.1 * curSpeed() * 0.25 + 0.006;
+    V.cnt.textContent = `${blocks.length} block${blocks.length === 1 ? "" : "s"} on this chain`;
+    V.cg.innerHTML = "";
+    const show = blocks.slice(-9), bw = 14, bg = 4;
+    show.forEach((b, k) => {
+      const bx = GEO.chainX + 6 + k * (bw + bg), by = V.r.y + 30;
+      if (k) el("line", { x1: bx - bg, y1: by + bw / 2, x2: bx, y2: by + bw / 2, stroke: "#7D8D99" }, V.cg);
+      el("rect", { x: bx, y: by, width: bw, height: bw, rx: 2,
+                   fill: (k === show.length - 1 && t - b.t < 0.03) ? C.amber : (V.em ? "#E27D86" : "#7FA9BC") }, V.cg);
+    });
+    const recent = lastB && t - lastB.t < 0.03;
+    V.vals.forEach(v => {
+      let cur = v.s[0]; for (const h of v.s) if (h.from <= t) cur = h;
+      const dead = cur.failed !== null && cur.failed <= t;
+      v.c.setAttribute("fill", dead ? "#ECECEC" : (recent && lastB.p === cur.nid ? C.amber : (recent ? "#9CD3B2" : "#D5DDE2")));
+      v.c.setAttribute("stroke", dead ? "#B0B0B0" : "#7D8D99");
+      v.x1.setAttribute("opacity", dead ? 1 : 0);
+      v.ring.setAttribute("opacity", cur.from > 0 && t - cur.from < 2 ? 1 : 0);
+    });
+    let shown = "";
+    for (const x of txs) {
+      if (x.s !== V.L.name || !x.e || x.c === null) continue;
+      if (x.c <= t && t - x.c < 0.25) { const ms = Math.round((x.c - x.g) * 1000); shown = [ms, ms <= 150]; }
+    }
+    V.lat.textContent = shown ? `urgent stored in ${shown[0]} ms ${shown[1] ? "✓" : "✗"}` : "";
+    V.lat.style.fill = shown && shown[1] ? C.ok : C.alarm;
+    V.q = 0;
+  });
+
+  view.dots.innerHTML = "";
+  const rt = GEO.router;
+  const waiting = txs.filter(x => x.g <= t && (x.c === null || x.c > t)).sort((a, b) => a.g - b.g);
+  const laneIdx = {}; S.lanes.forEach((L, i) => laneIdx[L.name] = i);
+  for (const x of waiting) {
+    const V = view.lanes[laneIdx[x.s]]; if (!V) continue;
+    const b = bedRect(x.p), r = V.r;
+    const k = V.q++, perRow = Math.max(8, Math.floor((GEO.chainX - r.x - 200) / 9));
+    const qx = GEO.chainX - 16 - (k % perRow) * 9, qy = r.y + r.h - 12 - Math.floor(k / perRow) * 9;
+    const age = t - x.g, f = Math.min(1, age / TRAVEL);
+    const gutter = b.y + b.h + GEO.gap / 2, gridRight = GEO.bedX + 4 * (GEO.bedW + GEO.gap) - GEO.gap / 2;
+    const pts = [[b.x + b.w / 2, b.y + b.h - 4], [b.x + b.w / 2, gutter], [gridRight, gutter], [GEO.gw.x + 8, GEO.gw.y + GEO.gw.h / 2], [GEO.gw.x + GEO.gw.w, GEO.gw.y + GEO.gw.h / 2],
+                 [rt.x, rt.y], [r.x + 6, r.y + r.h / 2], [qx, qy]];
+    const seg = [0.04, 0.16, 0.3, 0.45, 0.55, 0.8, 1];
+    let px = qx, py = qy, i0 = 0;
+    if (f < 1) {
+      while (f > seg[i0]) i0++;
+      const s0 = i0 ? seg[i0 - 1] : 0, ff = (f - s0) / (seg[i0] - s0);
+      px = lerp(pts[i0][0], pts[i0 + 1][0], ff); py = lerp(pts[i0][1], pts[i0 + 1][1], ff);
+    }
+    const scoredYet = f >= 0.45;
+    el("circle", { cx: px, cy: py, r: x.u && scoredYet ? 4.8 : 3.4,
+                   fill: scoredYet ? (x.u ? C.alarm : C.routine) : C.raw }, view.dots);
+  }
+
+  const a = GEO.audit, an = S.anchors.filter(z => z.t <= t);
+  view.auditG.innerHTML = "";
+  if (!an.length) txt("first seal at 10 s", { x: a.x + a.w / 2, y: a.y + 24, "text-anchor": "middle", class: "small" }, view.auditG);
+  an.slice(-8).forEach((z, k) => {
+    const y = a.y + k * 58, fresh = t - z.t < 0.4;
+    if (k) el("line", { x1: a.x + a.w / 2, y1: y - 14, x2: a.x + a.w / 2, y2: y, stroke: C.ink }, view.auditG);
+    el("rect", { x: a.x, y, width: a.w, height: 44, rx: 4, fill: fresh ? "#F6DDAF" : C.paper, stroke: C.amber, "stroke-width": 1.5 }, view.auditG);
+    txt(`Seal ${S.anchors.indexOf(z) + 1}`, { x: a.x + 8, y: y + 18, style: "font:600 14px var(--cond)" }, view.auditG);
+    txt(`${z.n} blocks`, { x: a.x + 8, y: y + 34, class: "small" }, view.auditG);
+  });
+
+  if (S.fail_at) {
+    view.crashBanner.textContent = t >= S.fail_at && t - S.fail_at < 6 ? `${S.crashed} validators crashed. Reserves are being swapped in.` : "";
+  }
+
+  let on = 0, tot = 0, eon = 0, etot = 0;
+  for (const x of txs) {
+    if (x.c === null || x.c > t) continue;
+    const okT = x.c - x.g <= 0.15;
+    if (x.u) { tot++; if (okT) on++; }
+    if (x.e) { etot++; if (okT) eon++; }
+  }
+  const sc = document.getElementById("score");
+  sc.textContent = `${on} of ${tot}`;
+  sc.style.color = tot ? (on / tot >= 0.95 ? C.ok : C.alarm) : C.ink;
+  const bar = document.getElementById("score-bar");
+  bar.style.width = tot ? `${100 * on / tot}%` : "0";
+  bar.style.background = tot && on / tot < 0.95 ? C.alarm : C.ok;
+  document.getElementById("score-sub").textContent = etot
+    ? `Counting every reading from a patient in an emergency, including early ones the gateway could not flag yet: ${eon} of ${etot}.`
+    : "Waiting for the first emergency.";
+
+  const evs = S.events.filter(e => e.t <= t).slice(-6).reverse();
+  const key = evs.map(e => e.t).join();
+  if (key !== view.feedKey) {
+    view.feedKey = key;
+    const feed = document.getElementById("feed");
+    feed.innerHTML = evs.length ? "" : '<li class="empty" style="padding:0">Readings are flowing. Nothing unusual yet.</li>';
+    for (const e of evs) {
+      const li = document.createElement("li"); li.className = e.k;
+      const at = document.createElement("span"); at.className = "at"; at.textContent = `${(e.t - DATA.start).toFixed(1)} s`;
+      li.append(at, e.text); feed.appendChild(li);
+    }
+  }
+  document.getElementById("clock").textContent = `${(t - DATA.start).toFixed(1)} of ${(DATA.end - DATA.start).toFixed(0)} simulated seconds`;
+}
+
+function curSpeed() { return parseFloat(document.getElementById("speed").value); }
+
+function frame(ts) {
+  if (lastTs !== null && playing) {
+    t += Math.min((ts - lastTs) / 1000, 0.1) * curSpeed();
+    if (t > DATA.end) { t = DATA.end; playing = false; document.getElementById("play").textContent = "Play"; }
+  }
+  lastTs = ts;
+  draw();
+  requestAnimationFrame(frame);
+}
+
+function wireSeg(sel, set) {
+  document.querySelectorAll(`${sel} button`).forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(`${sel} button`).forEach(o => o.setAttribute("aria-pressed", String(o === b)));
+    set(b.dataset.v); build();
+  }));
+}
+wireSeg(".seg.mode", v => mode = v);
+wireSeg(".seg.scn", v => { scn = v; t = DATA.start; });
+document.getElementById("play").addEventListener("click", e => {
+  if (t >= DATA.end) t = DATA.start;
+  playing = !playing; e.target.textContent = playing ? "Pause" : "Play";
+});
+document.getElementById("restart").addEventListener("click", () => { t = DATA.start; playing = true; document.getElementById("play").textContent = "Pause"; });
+if (!playing) document.getElementById("play").textContent = "Play";
+
+function proof() {
+  const o = DATA.official, sec = document.getElementById("proof");
+  if (!o) { sec.remove(); return; }
+  const rows = [
+    { h: "Emergency readings stored within 150 ms", a: o.ontime.B0, b: o.ontime.P, max: 100, unit: "%",
+      note: `PulseChain stored ${o.ontime.P_flagged}% of the readings its gateway flagged as urgent in time. The rest were taken in the first seconds of an emergency, before the vital signs looked abnormal.` },
+    { h: "Readings stored per second, out of 500 sent", a: o.tps.B0, b: o.tps.P, max: 500, unit: "",
+      note: "REDC falls behind and its backlog keeps growing; PulseChain keeps up." },
+    { h: "Energy per reading, lower is better", a: o.energy.B0, b: o.energy.P, max: Math.max(o.energy.B0, o.energy.P), unit: " mJ",
+      note: "Each shard only needs its own validators to agree, so far fewer messages are sent." },
+  ];
+  const bar = (name, v, max, unit, col) =>
+    `<span>${name}</span><span class="track"><span class="fill" style="display:block;width:${100 * v / max}%;background:${col}"></span></span><span class="val">${v}${unit}</span>`;
+  sec.innerHTML = `<div><h2>What the full experiment found</h2><p>The live view is a small sample. These figures come from
+    the full test: 500 patients and 100 validators, ten runs of 30 minutes each.</p></div>
+    <div class="compare">${rows.map(r => `<div class="row"><h3>${r.h}</h3><div class="pair">
+      ${bar("REDC, today", r.a, r.max, r.unit, "#8C99A4")}${bar("PulseChain", r.b, r.max, r.unit, C.alarm)}</div>
+      <div class="note">${r.note}</div></div>`).join("")}</div>`;
+}
+
+proof();
+build();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
