@@ -1,0 +1,8 @@
+{
+  "scenario": "P",
+  "seed": 1,
+  "sim_time": 120.0,
+  "patients": 200,
+  "validators": 50,
+  "theta": 0.4
+}
