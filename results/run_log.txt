@@ -1,0 +1,8 @@
+scalability: 240 runs in 1887s
+scalability_light: 240 runs in 44s
+load: 200 runs in 71s
+theta: 50 runs in 21s
+sensor_faults: 40 runs in 19s
+emergency_rate: 80 runs in 33s
+resilience: 120 runs in 33s
+drop: 120 runs in 42s
