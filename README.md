@@ -2,9 +2,12 @@
 
 **Emergency-aware weighted sharding for healthcare IoT blockchains.**
 
-[![tests](../../actions/workflows/tests.yml/badge.svg)](../../actions/workflows/tests.yml)
+[![tests](https://github.com/Aneesh-Hegde/pulsechain/actions/workflows/tests.yml/badge.svg)](https://github.com/Aneesh-Hegde/pulsechain/actions/workflows/tests.yml)
 ![python](https://img.shields.io/badge/python-3.11-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
+
+**[Watch the live demo](https://aneesh-hegde.github.io/pulsechain/)**: the architecture diagram animated on a simulated
+hospital ward, REDC and PulseChain side by side.
 
 Hospital IoT devices send a steady flow of patient vitals. Most of it is routine, but a small share signals an
 emergency and must be on the ledger within 150 ms. A single-chain consensus like REDC treats every reading the
@@ -34,14 +37,15 @@ All 9 requirements from the design report pass ([`results/goals.md`](results/goa
 
 Needs Python 3.11 (3.10+ should work).
 
-**Demo.** Open [`demo/pulsechain.html`](demo/pulsechain.html) in any browser; no install needed. To rebuild it
-from the simulator, run:
+**Demo.** View it online at **https://aneesh-hegde.github.io/pulsechain/**, or open
+[`demo/pulsechain.html`](demo/pulsechain.html) locally in any browser (download it first if you are on GitHub, which
+shows the file's source instead of running it). No install is needed. To rebuild the page from the simulator, run:
 
 ```bash
 scripts/demo.sh
 ```
 
-The page is your architecture diagram brought to life: bedside sensors, the gateway scoring each reading, the router,
+The page is the project's architecture diagram brought to life: bedside sensors, the gateway scoring each reading, the router,
 the shards with their validators and chains, and the audit chain. A 16-bed ward with 20 validators plays in slow
 motion; switch between REDC and PulseChain to compare them on the same patients, or switch on a crash of a third of
 the validators. A side panel narrates what is happening, and the bottom of the page shows the full experiment's
